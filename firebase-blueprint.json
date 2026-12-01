@@ -1,0 +1,578 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated student profile stored under their own UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified student email address.",
+          "minLength": 3,
+          "maxLength": 256
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "college": {
+          "type": "string",
+          "description": "Selected college name.",
+          "maxLength": 160
+        },
+        "branch": {
+          "type": "string",
+          "description": "Selected academic branch.",
+          "maxLength": 80
+        },
+        "academicYear": {
+          "type": "string",
+          "description": "Selected academic year.",
+          "maxLength": 40
+        },
+        "semester": {
+          "type": "string",
+          "description": "Selected semester.",
+          "maxLength": 40
+        },
+        "role": {
+          "type": "string",
+          "description": "User role fixed to student on client registration.",
+          "enum": ["student"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "AcademicResource": {
+      "title": "AcademicResource",
+      "description": "Approved user-submitted academic study resource with Firebase Storage PDF metadata.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Concise resource title.",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed summary of topics covered in the resource.",
+          "minLength": 10,
+          "maxLength": 1500
+        },
+        "college": {
+          "type": "string",
+          "description": "College name from the configurable academic structure.",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "branch": {
+          "type": "string",
+          "description": "Engineering or academic branch.",
+          "enum": [
+            "CSE",
+            "CSE (AI & ML)",
+            "CSE (AI & DS)",
+            "Information Technology",
+            "ECE",
+            "EEE",
+            "Mechanical Engineering",
+            "Civil Engineering"
+          ]
+        },
+        "specialization": {
+          "type": "string",
+          "description": "Optional specialization within the branch.",
+          "maxLength": 120
+        },
+        "academicYear": {
+          "type": "string",
+          "description": "Academic year of the course.",
+          "enum": ["Year 1", "Year 2", "Year 3", "Year 4"]
+        },
+        "semester": {
+          "type": "string",
+          "description": "Academic semester of the course.",
+          "enum": [
+            "Semester 1",
+            "Semester 2",
+            "Semester 3",
+            "Semester 4",
+            "Semester 5",
+            "Semester 6",
+            "Semester 7",
+            "Semester 8"
+          ]
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject or course name.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "description": "Allowed academic resource category.",
+          "enum": [
+            "Class Notes",
+            "Solved Questions & Solutions",
+            "Previous-Year Question Papers (PYQs)",
+            "Study Guides",
+            "Assignments"
+          ]
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Validated PDF file name.",
+          "minLength": 5,
+          "maxLength": 200
+        },
+        "fileSizeBytes": {
+          "type": "integer",
+          "description": "Validated PDF file size in bytes (max 15 MB)."
+        },
+        "fileMimeType": {
+          "type": "string",
+          "description": "MIME type constrained to PDF.",
+          "enum": ["application/pdf"]
+        },
+        "sha256Hash": {
+          "type": "string",
+          "description": "Exact SHA-256 hex digest of the original PDF file.",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "storagePath": {
+          "type": "string",
+          "description": "Firebase Storage path of the stored PDF.",
+          "minLength": 10,
+          "maxLength": 400
+        },
+        "downloadUrl": {
+          "type": "string",
+          "description": "Firebase Storage download URL.",
+          "minLength": 12,
+          "maxLength": 1000
+        },
+        "uploaderUid": {
+          "type": "string",
+          "description": "UID of the uploading student.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uploaderLabel": {
+          "type": "string",
+          "description": "Public attribution label for the uploader.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "description": "Publication status.",
+          "enum": ["approved", "pending_review", "rejected"]
+        },
+        "isDemo": {
+          "type": "boolean",
+          "description": "Always false for user-submitted Firestore records."
+        },
+        "piiScanStatus": {
+          "type": "string",
+          "description": "Outcome of pre-publication PII screening.",
+          "enum": ["passed"]
+        },
+        "extractionStatus": {
+          "type": "string",
+          "description": "Result of server-side PDF text extraction.",
+          "enum": ["extracted", "no_text_ocr_needed"]
+        },
+        "pageCount": {
+          "type": "integer",
+          "description": "Total number of pages in the uploaded PDF."
+        },
+        "chunkCount": {
+          "type": "integer",
+          "description": "Number of indexed text chunks stored in Firestore."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "college",
+        "branch",
+        "academicYear",
+        "semester",
+        "subject",
+        "category",
+        "fileName",
+        "fileSizeBytes",
+        "fileMimeType",
+        "sha256Hash",
+        "storagePath",
+        "downloadUrl",
+        "uploaderUid",
+        "uploaderLabel",
+        "status",
+        "isDemo",
+        "piiScanStatus",
+        "extractionStatus",
+        "pageCount",
+        "chunkCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ResourceHashLock": {
+      "title": "ResourceHashLock",
+      "description": "SHA-256 uniqueness lock preventing exact duplicate PDF uploads.",
+      "type": "object",
+      "properties": {
+        "sha256Hash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "resourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "uploaderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["sha256Hash", "resourceId", "title", "subject", "branch", "uploaderUid", "createdAt"]
+    },
+    "SavedResource": {
+      "title": "SavedResource",
+      "description": "Bookmark entry in a student's personal My Library collection.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resourceSource": {
+          "type": "string",
+          "enum": ["demo", "firestore"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "savedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "resourceId", "resourceSource", "title", "subject", "branch", "category", "savedAt"]
+    },
+    "ResourceFeedback": {
+      "title": "ResourceFeedback",
+      "description": "One rating and optional correction note per student per resource.",
+      "type": "object",
+      "properties": {
+        "resourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resourceSource": {
+          "type": "string",
+          "enum": ["demo", "firestore"]
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Integer star rating from 1 to 5."
+        },
+        "comment": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "status": {
+          "type": "string",
+          "enum": ["visible", "hidden"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "resourceId",
+        "resourceSource",
+        "authorUid",
+        "authorLabel",
+        "rating",
+        "comment",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ResourceReport": {
+      "title": "ResourceReport",
+      "description": "Private moderation report filed by a signed-in student.",
+      "type": "object",
+      "properties": {
+        "resourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resourceSource": {
+          "type": "string",
+          "enum": ["demo", "firestore"]
+        },
+        "resourceTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "reporterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "inappropriate",
+            "incorrect_content",
+            "wrong_category",
+            "personal_info",
+            "copyright_issue",
+            "other"
+          ]
+        },
+        "details": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 800
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "reviewed", "resolved"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "resourceId",
+        "resourceSource",
+        "resourceTitle",
+        "reporterUid",
+        "reason",
+        "details",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DocumentChunk": {
+      "title": "DocumentChunk",
+      "description": "Page-indexed extracted text chunk from an uploaded PDF for retrieval-grounded study Q&A.",
+      "type": "object",
+      "properties": {
+        "resourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resourceTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "uploaderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pageNumber": {
+          "type": "integer",
+          "description": "1-indexed source PDF page number."
+        },
+        "chunkIndex": {
+          "type": "integer",
+          "description": "Sequential chunk index within the document."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Bounded keyword list for client-side/server-side matching."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["approved"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "resourceId",
+        "resourceTitle",
+        "subject",
+        "branch",
+        "uploaderUid",
+        "pageNumber",
+        "chunkIndex",
+        "text",
+        "keywords",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile documents accessible only by the owner or admin."
+    },
+    "/users/{userId}/savedResources/{resourceId}": {
+      "schema": { "$ref": "#/entities/SavedResource" },
+      "description": "Student's saved/bookmarked resources inside My Library."
+    },
+    "/resources/{resourceId}": {
+      "schema": { "$ref": "#/entities/AcademicResource" },
+      "description": "Approved user-submitted academic resource metadata and Firebase Storage links."
+    },
+    "/resourceHashes/{sha256Hash}": {
+      "schema": { "$ref": "#/entities/ResourceHashLock" },
+      "description": "Atomic SHA-256 uniqueness registry preventing exact duplicate PDF uploads."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/ResourceFeedback" },
+      "description": "One rating and comment per student per resource (ID: resourceId__authorUid)."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ResourceReport" },
+      "description": "Private moderation reports visible only to the reporter and admins."
+    },
+    "/documentChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/DocumentChunk" },
+      "description": "Extracted page-numbered PDF text chunks used for retrieval-grounded AI Q&A."
+    }
+  }
+}

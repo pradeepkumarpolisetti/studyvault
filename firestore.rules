@@ -1,0 +1,443 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSha256(hash) {
+      return hash is string && hash.size() == 64 && hash.matches('^[a-f0-9]{64}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'pradeep.vitb@gmail.com'
+      );
+    }
+
+    function isValidBranch(branch) {
+      return branch in [
+        'CSE',
+        'CSE (AI & ML)',
+        'CSE (AI & DS)',
+        'Information Technology',
+        'ECE',
+        'EEE',
+        'Mechanical Engineering',
+        'Civil Engineering'
+      ];
+    }
+
+    function isValidAcademicYear(year) {
+      return year in ['Year 1', 'Year 2', 'Year 3', 'Year 4'];
+    }
+
+    function isValidSemester(sem) {
+      return sem in [
+        'Semester 1',
+        'Semester 2',
+        'Semester 3',
+        'Semester 4',
+        'Semester 5',
+        'Semester 6',
+        'Semester 7',
+        'Semester 8'
+      ];
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'Class Notes',
+        'Solved Questions & Solutions',
+        'Previous-Year Question Papers (PYQs)',
+        'Study Guides',
+        'Assignments'
+      ];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'college', 'branch',
+          'academicYear', 'semester', 'role', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 256 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        (!('college' in data) || (data.college is string && data.college.size() <= 160)) &&
+        (!('branch' in data) || (data.branch is string && data.branch.size() <= 80)) &&
+        (!('academicYear' in data) || (data.academicYear is string && data.academicYear.size() <= 40)) &&
+        (!('semester' in data) || (data.semester is string && data.semester.size() <= 40)) &&
+        data.role == 'student' &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAcademicResource(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'college', 'branch', 'academicYear',
+          'semester', 'subject', 'category', 'fileName', 'fileSizeBytes',
+          'fileMimeType', 'sha256Hash', 'storagePath', 'downloadUrl',
+          'uploaderUid', 'uploaderLabel', 'status', 'isDemo',
+          'piiScanStatus', 'extractionStatus', 'pageCount', 'chunkCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'description', 'college', 'branch', 'specialization',
+          'academicYear', 'semester', 'subject', 'category', 'fileName',
+          'fileSizeBytes', 'fileMimeType', 'sha256Hash', 'storagePath',
+          'downloadUrl', 'uploaderUid', 'uploaderLabel', 'status', 'isDemo',
+          'piiScanStatus', 'extractionStatus', 'pageCount', 'chunkCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 1500 &&
+        data.college is string && data.college.size() >= 2 && data.college.size() <= 160 &&
+        isValidBranch(data.branch) &&
+        (!('specialization' in data) || (data.specialization is string && data.specialization.size() <= 120)) &&
+        isValidAcademicYear(data.academicYear) &&
+        isValidSemester(data.semester) &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 120 &&
+        isValidCategory(data.category) &&
+        data.fileName is string && data.fileName.size() >= 5 && data.fileName.size() <= 200 &&
+        data.fileSizeBytes is int && data.fileSizeBytes >= 1 && data.fileSizeBytes <= 15728640 &&
+        data.fileMimeType == 'application/pdf' &&
+        isValidSha256(data.sha256Hash) &&
+        data.storagePath is string && data.storagePath.size() >= 10 && data.storagePath.size() <= 400 &&
+        data.downloadUrl is string && data.downloadUrl.size() >= 12 && data.downloadUrl.size() <= 1000 &&
+        data.downloadUrl.matches('^https://.*') &&
+        isValidId(data.uploaderUid) &&
+        data.uploaderLabel is string && data.uploaderLabel.size() >= 2 && data.uploaderLabel.size() <= 100 &&
+        data.status in ['approved', 'pending_review', 'rejected'] &&
+        data.isDemo == false &&
+        data.piiScanStatus == 'passed' &&
+        data.extractionStatus in ['extracted', 'no_text_ocr_needed'] &&
+        data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 2000 &&
+        data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 5000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidResourceHashLock(data, hashId) {
+      return data.keys().hasAll([
+          'sha256Hash', 'resourceId', 'title', 'subject', 'branch', 'uploaderUid', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'sha256Hash', 'resourceId', 'title', 'subject', 'branch', 'uploaderUid', 'createdAt'
+        ]) &&
+        isValidSha256(data.sha256Hash) &&
+        data.sha256Hash == hashId &&
+        isValidId(data.resourceId) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 120 &&
+        isValidBranch(data.branch) &&
+        isValidId(data.uploaderUid) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSavedResource(data, userId, resourceId) {
+      return data.keys().hasAll([
+          'userId', 'resourceId', 'resourceSource', 'title',
+          'subject', 'branch', 'category', 'savedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'resourceId', 'resourceSource', 'title',
+          'subject', 'branch', 'category', 'savedAt'
+        ]) &&
+        isValidId(data.userId) && data.userId == userId &&
+        isValidId(data.resourceId) && data.resourceId == resourceId &&
+        data.resourceSource in ['demo', 'firestore'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120 &&
+        data.branch is string && data.branch.size() >= 1 && data.branch.size() <= 80 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.savedAt is timestamp;
+    }
+
+    function isValidResourceFeedback(data) {
+      return data.keys().hasAll([
+          'resourceId', 'resourceSource', 'authorUid', 'authorLabel',
+          'rating', 'comment', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'resourceId', 'resourceSource', 'authorUid', 'authorLabel',
+          'rating', 'comment', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.resourceId) &&
+        data.resourceSource in ['demo', 'firestore'] &&
+        isValidId(data.authorUid) &&
+        data.authorLabel is string && data.authorLabel.size() >= 2 && data.authorLabel.size() <= 100 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() <= 600 &&
+        data.status in ['visible', 'hidden'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidResourceReport(data) {
+      return data.keys().hasAll([
+          'resourceId', 'resourceSource', 'resourceTitle', 'reporterUid',
+          'reason', 'details', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'resourceId', 'resourceSource', 'resourceTitle', 'reporterUid',
+          'reason', 'details', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.resourceId) &&
+        data.resourceSource in ['demo', 'firestore'] &&
+        data.resourceTitle is string && data.resourceTitle.size() >= 1 && data.resourceTitle.size() <= 140 &&
+        isValidId(data.reporterUid) &&
+        data.reason in [
+          'inappropriate',
+          'incorrect_content',
+          'wrong_category',
+          'personal_info',
+          'copyright_issue',
+          'other'
+        ] &&
+        data.details is string && data.details.size() >= 5 && data.details.size() <= 800 &&
+        data.status in ['open', 'reviewed', 'resolved'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDocumentChunk(data) {
+      return data.keys().hasAll([
+          'resourceId', 'resourceTitle', 'subject', 'branch',
+          'uploaderUid', 'pageNumber', 'chunkIndex', 'text',
+          'keywords', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'resourceId', 'resourceTitle', 'subject', 'branch',
+          'uploaderUid', 'pageNumber', 'chunkIndex', 'text',
+          'keywords', 'status', 'createdAt'
+        ]) &&
+        isValidId(data.resourceId) &&
+        data.resourceTitle is string && data.resourceTitle.size() >= 1 && data.resourceTitle.size() <= 140 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120 &&
+        isValidBranch(data.branch) &&
+        isValidId(data.uploaderUid) &&
+        data.pageNumber is int && data.pageNumber >= 1 && data.pageNumber <= 2000 &&
+        data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 5000 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
+        data.keywords is list && data.keywords.size() <= 20 &&
+        (data.keywords.size() == 0 || data.keywords[0] is string) &&
+        data.status == 'approved' &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Connectivity test document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Admin registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, write: if false;
+    }
+
+    // Student profiles (PII isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerifiedUser() && isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedUser() &&
+        isValidUserProfile(incoming()) &&
+        (isOwner(userId) || isAdmin()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'college', 'branch', 'academicYear', 'semester', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /savedResources/{resourceId} {
+        allow get: if isValidId(userId) && isValidId(resourceId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(resourceId) &&
+          isVerifiedUser() && isOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          isValidSavedResource(incoming(), userId, resourceId) &&
+          incoming().savedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(resourceId) &&
+          isVerifiedUser() && isOwner(userId);
+      }
+    }
+
+    // User-submitted academic resources
+    match /resources/{resourceId} {
+      allow get: if isValidId(resourceId) && (
+        existing().status == 'approved' ||
+        (isSignedIn() && existing().uploaderUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().status == 'approved' ||
+        (isSignedIn() && existing().uploaderUid == request.auth.uid);
+      allow create: if isValidId(resourceId) && isVerifiedUser() &&
+        isValidAcademicResource(incoming()) &&
+        incoming().uploaderUid == request.auth.uid &&
+        incoming().status == 'approved' &&
+        incoming().storagePath.matches('^resources/' + request.auth.uid + '/' + resourceId + '/.+') &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/resourceHashes/$(incoming().sha256Hash));
+      allow update: if isValidId(resourceId) && isVerifiedUser() &&
+        isValidAcademicResource(incoming()) &&
+        (
+          isAdmin() ||
+          (
+            existing().uploaderUid == request.auth.uid &&
+            incoming().uploaderUid == existing().uploaderUid &&
+            incoming().sha256Hash == existing().sha256Hash &&
+            incoming().storagePath == existing().storagePath &&
+            incoming().downloadUrl == existing().downloadUrl &&
+            incoming().fileName == existing().fileName &&
+            incoming().fileSizeBytes == existing().fileSizeBytes &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'specialization', 'subject', 'category', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(resourceId) && isVerifiedUser() && (
+        existing().uploaderUid == request.auth.uid || isAdmin()
+      );
+    }
+
+    // Atomic SHA-256 duplicate lock registry
+    match /resourceHashes/{sha256Hash} {
+      allow get: if isValidSha256(sha256Hash);
+      allow list: if false;
+      allow create: if isValidSha256(sha256Hash) && isVerifiedUser() &&
+        isValidResourceHashLock(incoming(), sha256Hash) &&
+        incoming().uploaderUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/resources/$(incoming().resourceId));
+      allow update: if false;
+      allow delete: if isValidSha256(sha256Hash) && isVerifiedUser() && (
+        existing().uploaderUid == request.auth.uid || isAdmin()
+      );
+    }
+
+    // Student ratings & comments (1 per user per resource via deterministic ID)
+    match /feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && (
+        existing().status == 'visible' ||
+        (isSignedIn() && existing().authorUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().status == 'visible' ||
+        (isSignedIn() && existing().authorUid == request.auth.uid);
+      allow create: if isValidId(feedbackId) && isVerifiedUser() &&
+        isValidResourceFeedback(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        feedbackId == incoming().resourceId + '__' + request.auth.uid &&
+        incoming().status == 'visible' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(feedbackId) && isVerifiedUser() &&
+        isValidResourceFeedback(incoming()) &&
+        (
+          isAdmin() ||
+          (
+            existing().authorUid == request.auth.uid &&
+            incoming().authorUid == existing().authorUid &&
+            incoming().resourceId == existing().resourceId &&
+            incoming().resourceSource == existing().resourceSource &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(feedbackId) && isVerifiedUser() && (
+        existing().authorUid == request.auth.uid || isAdmin()
+      );
+    }
+
+    // Private moderation reports (reporter + admin only)
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (
+        isOwner(existing().reporterUid) || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().reporterUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(reportId) && isVerifiedUser() &&
+        isValidResourceReport(incoming()) &&
+        incoming().reporterUid == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin() &&
+        isValidResourceReport(incoming()) &&
+        incoming().reporterUid == existing().reporterUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // Extracted PDF text chunks for retrieval-grounded Q&A
+    match /documentChunks/{chunkId} {
+      allow get: if isValidId(chunkId) && (
+        existing().status == 'approved' ||
+        (isSignedIn() && existing().uploaderUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().status == 'approved' ||
+        (isSignedIn() && existing().uploaderUid == request.auth.uid);
+      allow create: if isValidId(chunkId) && isVerifiedUser() &&
+        isValidDocumentChunk(incoming()) &&
+        incoming().uploaderUid == request.auth.uid &&
+        incoming().status == 'approved' &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/resources/$(incoming().resourceId)) &&
+        get(/databases/$(database)/documents/resources/$(incoming().resourceId)).data.uploaderUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(chunkId) && isVerifiedUser() && (
+        existing().uploaderUid == request.auth.uid || isAdmin()
+      );
+    }
+  }
+}

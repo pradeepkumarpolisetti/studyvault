@@ -1,0 +1,27 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Approved student PDF uploads stored under /resources/{uploaderUid}/{resourceId}/{fileName}
+    // Only PII-screened, approved PDFs are uploaded here; sensitive files are blocked prior to upload.
+    match /resources/{uploaderUid}/{resourceId}/{fileName} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.uid == uploaderUid
+        && resource == null
+        && request.resource.size > 0
+        && request.resource.size <= 15 * 1024 * 1024
+        && request.resource.contentType == 'application/pdf';
+      allow update: if false;
+      allow delete: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.uid == uploaderUid;
+    }
+  }
+}
